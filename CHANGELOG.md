@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 (14 November 2026)
+
+- **Subscribe and Follow in the account menu.** The menu behind the reader's avatar (`data-atmosphere-account`) now has Subscribe and Follow between "Signed in as" and Sign out: Subscribe, with the `standardSite` option (the Standard.site logo and "Subscribe", then "Subscribed ✓"), and Follow for the account the slot names with `data-atmosphere-account-follow="<DID>"` and `data-atmosphere-account-follow-handle` ("Follow @handle", then "Following ✓"). Until done, each is an outlined button in the accent colour; once done, a quiet muted line, so nothing invites undoing it. Pressing again still undoes either. This gives a calm place for the status and the undo, so a site can hide its on-page Subscribe and Follow once they're done. New keys `account.subscribe`, `account.subscribed`, `account.follow`, `account.following`; classes `.atmo-account__toggles` and `.atmo-account__toggle`.
+- **Ticks on a site's own profile links:** anything marked `data-atmosphere-following="<DID>"` gets `data-following` while the signed-in reader follows that account, for the site to style. It's only a marker; nothing to press.
+- **The publication's own account can't subscribe to itself.** Signed in as the account that owns the `standardSite` publication, every Subscribe button is greyed out with "This is your own publication" (new key `subscribe.self`, `[data-self]` as on Follow), it's left out of the account menu, and subscribing is refused. Before, it could save a pointless subscription to its own publication.
+
 ## 0.12.1 (11 November 2026)
 
 - **The reader's avatar lines up with icons beside it.** In a `data-atmosphere-account` slot, the avatar's wrapper (`.atmo-account`, an inline-block) sat on the text baseline, so with a picture inside it the slot was taller than the avatar (49px for a 42px avatar) and the avatar sat a few pixels above its neighbours. It's now `vertical-align: top`. The signed-out logo wasn't affected.

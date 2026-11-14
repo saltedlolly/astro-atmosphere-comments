@@ -32,6 +32,13 @@ export function watchFollow(subject: string, button: HTMLButtonElement, listener
   listener(found.on);
 }
 
+/** Calls `listener` now and whenever whether the reader follows `subject` changes (for things that aren't buttons). */
+export function onFollowChange(subject: string, listener: Listener) {
+  const found = entry(subject);
+  found.listeners.add(listener);
+  listener(found.on);
+}
+
 /** Whether the signed-in reader follows `subject`, asked once a page. */
 export function loadFollowing(subject: string): Promise<void> {
   const found = entry(subject);

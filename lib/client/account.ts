@@ -496,6 +496,15 @@ async function follow(body: { subject?: unknown; on?: unknown }) {
 /** Whether the site has a Standard.site publication to subscribe to. */
 export const canSubscribe = () => !!settings.standardSite;
 
+/** The DID of the account that owns the site's publication (at://<did>/site.standard.publication/…). */
+const publicationOwner = () => settings.standardSite?.publication.split("/")[2] ?? "";
+
+/** Whether the signed-in reader is the publication's own account, which can't subscribe to itself. */
+export async function ownsPublication(): Promise<boolean> {
+  const current = await session().catch(() => null);
+  return !!current && current.did === publicationOwner();
+}
+
 /** Whether the signed-in reader subscribes to the site's publication; null if that can't be told. */
 export async function subscribed(): Promise<boolean | null> {
   const publication = settings.standardSite?.publication;
@@ -514,6 +523,8 @@ async function subscribe(body: { on?: unknown }) {
   if (signedIn instanceof Response) return signedIn;
   const publication = settings.standardSite?.publication;
   if (!publication || typeof body.on !== "boolean") return answer({ error: "not-allowed" }, 400);
+  // Never to your own publication (unsubscribing is still allowed, to tidy up).
+  if (body.on && signedIn.did === publicationOwner()) return answer({ error: "not-allowed" }, 400);
   if (!allows(signedIn, SUBSCRIPTION, body.on ? "create" : "delete")) return needs("social");
   try {
     await setRecord(signedIn, SUBSCRIPTION, "publication", publication, body.on);

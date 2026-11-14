@@ -126,7 +126,7 @@ import AtmosphereFollow from "astro-atmosphere-comments/AtmosphereFollow.astro";
    data-atmosphere-follow="did:plc:…" data-atmosphere-follow-handle="you.bsky.social">Follow me on Bluesky</a>
 ```
 
-**Matching buttons for a follow page.** On a page all about following (such as [Friendly Feed for Astro](https://github.com/saltedlolly/astro-friendly-feed)'s), `button` gives `AtmosphereSubscribe` and `AtmosphereFollow` a pair of matching buttons, with no menu, each saying where it goes: the Standard.site logo and "Subscribe via Standard.site", and Bluesky's butterfly and "Follow @you.bsky.social". Both show to readers who aren't signed in: pressing one offers the sign-in form, then subscribes or follows once they're back. Once done, each shows "✓ Subscribed via Standard.site" or "✓ Following @you.bsky.social" with the reader's own avatar; a second press undoes it. Signed in as the account itself, its Follow button is greyed out ("This is your account"). `label` replaces the wording, and `class` styles the button. Nothing else changes: without `button`, both components work as above.
+**Matching buttons for a follow page.** On a page all about following (such as [Friendly Feed for Astro](https://github.com/saltedlolly/astro-friendly-feed)'s), `button` gives `AtmosphereSubscribe` and `AtmosphereFollow` a pair of matching buttons, with no menu, each saying where it goes: the Standard.site logo and "Subscribe via Standard.site", and Bluesky's butterfly and "Follow @you.bsky.social". Both show to readers who aren't signed in: pressing one offers the sign-in form, then subscribes or follows once they're back. Once done, each shows "✓ Subscribed via Standard.site" or "✓ Following @you.bsky.social" with the reader's own avatar; a second press undoes it. Signed in as the account itself, its Follow button is greyed out ("This is your account"), and signed in as the publication's own account, every Subscribe button is greyed out ("This is your own publication"). `label` replaces the wording, and `class` styles the button. Nothing else changes: without `button`, both components work as above.
 
 ```astro
 <AtmosphereSubscribe button />
@@ -173,6 +173,24 @@ To offer signing in there instead, mark it `data-atmosphere-account="sign-in"`. 
 
 ```astro
 <span data-atmosphere-account="sign-in" hidden></span>
+```
+
+**Subscribe and Follow in the menu.** With the `standardSite` option, the menu also has Subscribe (the Standard.site logo and "Subscribe", then "Subscribed ✓"). Name an account on the slot and it gets Follow too ("Follow @you.bsky.social", then "Following ✓"). Until done, each is an outlined button in the accent colour (`--atmo-accent`); once done, it's a quiet muted line with a tick. Both work like the other buttons, and pressing again undoes them. It's a calm place to keep the status and the undo, so a site can show loud Subscribe and Follow buttons on the page and hide them once done. The publication's own account doesn't see Subscribe, and an account doesn't see Follow for itself. Rows are `.atmo-account__toggle` inside `.atmo-account__toggles`; keys `account.subscribe`, `account.subscribed`, `account.follow` and `account.following`.
+
+```astro
+<span data-atmosphere-account="sign-in"
+      data-atmosphere-account-follow="did:plc:…"
+      data-atmosphere-account-follow-handle="you.bsky.social" hidden></span>
+```
+
+**A tick on your own profile links.** Anything marked `data-atmosphere-following="<DID>"`, such as a link to your Bluesky profile in your footer, gets `data-following` while the signed-in reader follows that account (one of your `allowedAuthors`), so your CSS can show a tick. It's only a marker: the link still goes where it went.
+
+```astro
+<a href="https://bsky.app/profile/you.bsky.social" data-atmosphere-following="did:plc:…">Bluesky</a>
+```
+
+```css
+a[data-following]::after { content: " ✓"; }
 ```
 
 ### Trying it on your own computer

@@ -5,7 +5,7 @@
 //
 // Signing in asks for this along with everything else, so there's never a
 // second trip to the reader's account host for it.
-import { canSubscribe, send, subscribed } from "./account";
+import { canSubscribe, ownsPublication, send, subscribed } from "./account";
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 /** Offers the sign-in form, coming back to #atmo-subscribe; `problem` says why it's needed again. */
@@ -19,11 +19,21 @@ const SIGN_IN_PROBLEMS: Record<string, string> = {
 
 const buttons = new Map<HTMLButtonElement, Translate>();
 let isSubscribed = false;
+// The publication's own account can't subscribe to itself: its buttons are
+// greyed out, like Follow for your own account.
+let isOwner = false;
 let loaded: Promise<boolean | null> | undefined;
 
 const render = () => {
   for (const [button, t] of buttons) {
-    button.title = t(isSubscribed ? "subscribe.subscribedLabel" : "subscribe.subscribeLabel");
+    if (isOwner) {
+      button.disabled = true;
+      button.dataset.self = "";
+    } else if (button.dataset.self !== undefined) {
+      button.disabled = false;
+      delete button.dataset.self;
+    }
+    button.title = isOwner ? t("subscribe.self") : t(isSubscribed ? "subscribe.subscribedLabel" : "subscribe.subscribeLabel");
     // A label to fill in; without one, the button keeps what the site put in
     // it (and shows the state with [aria-pressed]), so it needs its full name.
     const label = button.querySelector("[data-atmosphere-subscribe-label]");
@@ -37,8 +47,9 @@ const render = () => {
 
 /** Whether the reader subscribes, asked once a page; null if they aren't signed in. */
 export function loadSubscribed(): Promise<boolean | null> {
-  loaded ??= subscribed().then((found) => {
-    isSubscribed = !!found;
+  loaded ??= Promise.all([subscribed(), ownsPublication()]).then(([found, owner]) => {
+    isOwner = owner;
+    isSubscribed = !owner && !!found;
     render();
     return found;
   });
@@ -48,6 +59,7 @@ export function loadSubscribed(): Promise<boolean | null> {
 /** After signing out here. */
 export function forgetSubscribed() {
   loaded = undefined;
+  isOwner = false;
   isSubscribed = false;
   render();
 }
@@ -103,5 +115,5 @@ export async function finishPendingSubscribe(t: Translate, ask: AskToSignIn) {
   const [first] = buttons.keys();
   if (!first) return;
   first.scrollIntoView({ block: "center" });
-  if (!known) await press(first, t, ask);
+  if (!known && !isOwner) await press(first, t, ask);
 }

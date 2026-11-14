@@ -17,6 +17,12 @@
 // stays empty (give it `hidden` so it takes no space), unless it's marked
 // `data-atmosphere-account="sign-in"`: then it shows an Atmosphere logo
 // button that opens the sign-in overlay, coming back to the same page.
+// The menu also has quiet Subscribe (with `standardSite`) and, for the
+// account named by `data-atmosphere-account-follow="<DID>"` (and
+// `data-atmosphere-account-follow-handle`), Follow toggles.
+//
+// Anything marked `data-atmosphere-following="<DID>"` (a profile link, say)
+// gets `data-following` while the signed-in reader follows that account.
 //
 // A link marked `data-atmosphere-follow="<DID>"` (and
 // `data-atmosphere-follow-handle="you.bsky.social"`), such as "Follow me on
@@ -103,7 +109,7 @@ const { base } = settings;
   import { showDone } from "../lib/client/done";
   import { handleSignInForm, me as whoIsSignedIn, send as act, signIn, signOut as endSignIn, state } from "../lib/client/account";
   import { addSubscribeButtons, finishPendingSubscribe, loadSubscribed } from "../lib/client/subscribe";
-  import { isFollowing, loadFollowing, pressFollow, takePendingFollow, watchFollow } from "../lib/client/follow";
+  import { isFollowing, loadFollowing, onFollowChange, pressFollow, takePendingFollow, watchFollow } from "../lib/client/follow";
   import type { Permission } from "../lib/permissions";
 
   const HEART = '<path d="M12 20.5s-7.5-4.4-7.5-10.1A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 7.5 2.8c0 5.7-7.5 10.1-7.5 10.1Z" />';
@@ -111,6 +117,9 @@ const { base } = settings;
   const BUBBLE = '<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V16h0.5A2.5 2.5 0 0 1 5 13.5Z" />';
   // The Bluesky butterfly (Simple Icons, CC0), on the Follow button.
   const BUTTERFLY = '<path d="M12 10.8c-1.087-2.114-4.046-6.053-6.798-7.995C2.566.944 1.561 1.266.902 1.565.139 1.908 0 3.08 0 3.768c0 .69.378 5.65.624 6.479.815 2.736 3.713 3.66 6.383 3.364.136-.02.275-.039.415-.056-.138.022-.276.04-.415.056-3.912.58-7.387 2.005-2.83 7.078 5.013 5.19 6.87-1.113 7.823-4.308.953 3.195 2.05 9.271 7.733 4.308 4.267-4.308 1.172-6.498-2.74-7.078a8.741 8.741 0 0 1-.415-.056c.14.017.279.036.415.056 2.67.297 5.568-.628 6.383-3.364.246-.828.624-5.79.624-6.478 0-.69-.139-1.861-.902-2.206-.659-.298-1.664-.62-4.3 1.24C16.046 4.748 13.087 8.687 12 10.8Z" />';
+  // The Standard.site logo (MIT, © 2025 Standard.site; see assets/LICENSE-standard-site), on Subscribe in the account menu.
+  const STANDARD_SITE =
+    "M13.7848 0.065714C13.9147 -0.0219047 14.0853 -0.0219047 14.2152 0.065714C14.3672 0.16831 14.4487 1.17325 14.6113 3.18324L14.6679 3.88175H18.5308C21.5884 3.88179 24.067 6.36063 24.067 9.41828V10.3728H22.1579V9.41828C22.1579 7.415 20.5341 5.79089 18.5308 5.79086H14.8257C14.9975 7.72432 15.1695 8.84869 15.6731 9.76909C16.2205 10.7696 17.0392 11.5976 18.0361 12.1592C19.167 12.7962 20.6187 12.9381 23.522 13.2213L25.1166 13.3766C26.9289 13.5534 27.8355 13.6419 27.9364 13.793C28.0224 13.9222 28.0211 14.0905 27.933 14.2184C27.83 14.368 26.9222 14.4423 25.107 14.5906L24.067 14.6755V18.5819C24.0669 21.6396 21.5884 24.1181 18.5308 24.1182H14.6632L14.6113 24.7719C14.4489 26.8111 14.3676 27.831 14.2155 27.9342C14.0855 28.0219 13.9148 28.0219 13.7848 27.9342C13.6327 27.8315 13.5514 26.8117 13.389 24.7719L13.3368 24.1182H9.36726C6.30968 24.1181 3.83082 21.6395 3.83079 18.5819V17.6274H5.73987V18.5819C5.73991 20.5852 7.36404 22.209 9.36726 22.209H13.1814C13.0072 20.202 12.8353 19.0446 12.3157 18.1037C11.7575 17.0929 10.9223 16.2602 9.90699 15.7024C8.75503 15.0696 7.27799 14.9489 4.32422 14.7075L2.89302 14.5906C1.07778 14.4423 0.170021 14.368 0.0669912 14.2184C-0.0210463 14.0905 -0.0224419 13.9222 0.0635733 13.793C0.164352 13.6418 1.07092 13.5534 2.88339 13.3766L3.83079 13.284V9.41828C3.83079 6.36064 6.30966 3.8818 9.36726 3.88175H13.3324L13.389 3.18324C13.5515 1.17355 13.6328 0.168553 13.7848 0.065714ZM22.1579 14.8352C20.1779 15.0125 19.0285 15.1887 18.0933 15.7024C17.0779 16.2602 16.2425 17.0929 15.6843 18.1037C15.1647 19.0446 14.9928 20.202 14.8186 22.209H18.5308C20.534 22.209 22.1578 20.5852 22.1579 18.5819V14.8352ZM9.36726 5.79086C7.36401 5.7909 5.73987 7.41501 5.73987 9.41828V13.0957C7.82821 12.8811 9.01013 12.6965 9.96385 12.1592C10.9608 11.5976 11.7795 10.7696 12.3269 9.76909C12.8305 8.84869 13.0028 7.72433 13.1746 5.79086H9.36726Z";
   const QUOTE = '<path d="M5 18h5v-5H6.5A4.5 4.5 0 0 1 11 8.5V7a6 6 0 0 0-6 6Zm9 0h5v-5h-3.5A4.5 4.5 0 0 1 20 8.5V7a6 6 0 0 0-6 6Z" />';
   // Messages the sign-in round trip can bring back (?atmosphere=…).
   const SIGN_IN_PROBLEMS: Record<string, string> = {
@@ -576,6 +585,20 @@ const { base } = settings;
         }
       };
 
+      // Anything marked data-atmosphere-following="<DID>" (a profile link, say)
+      // gets data-following while the signed-in reader follows that account,
+      // for the site to show a tick. Nothing to press: it only says.
+      const markFollowing = () => {
+        for (const element of follows("[data-atmosphere-following]")) {
+          if (element.dataset.followingReady !== undefined) continue;
+          element.dataset.followingReady = "";
+          const subject = element.dataset.atmosphereFollowing!;
+          if (subject === me.did) continue;
+          onFollowChange(subject, (on) => element.toggleAttribute("data-following", on));
+          void loadFollowing(subject);
+        }
+      };
+
       // Subscribe buttons the site places (the comments look after their own).
       const askToSubscribe = (problem = "") => openSignIn(t("subscribe.signIn"), "#atmo-subscribe", problem);
       addSubscribeButtons(
@@ -647,7 +670,7 @@ const { base } = settings;
 
       // The reader's avatar wherever the page marks data-atmosphere-account,
       // opening a menu with who they're signed in as and Sign out.
-      const showAccount = (me: { handle?: string; displayName?: string; avatar?: string }) => {
+      const showAccount = (me: { did?: string; handle?: string; displayName?: string; avatar?: string }) => {
         for (const slot of document.querySelectorAll<HTMLElement>("[data-atmosphere-account]")) {
           if (slot.querySelector(".atmo-account")) continue;
           const handle = `@${me.handle}`;
@@ -676,7 +699,42 @@ const { base } = settings;
             await endSignIn();
             location.reload();
           });
-          menu.append(who, signOut);
+          // Quiet toggles: Subscribe (with the `standardSite` option) and Follow
+          // for the account the slot names (data-atmosphere-account-follow).
+          // subscribe.ts and setUpFollowButtons work them like any others; the
+          // publication's own account doesn't see Subscribe, nor an account
+          // its own Follow.
+          const toggles = make("div", "atmo-account__toggles");
+          const subscribe = make("button", "atmo-account__toggle");
+          subscribe.type = "button";
+          subscribe.hidden = true;
+          subscribe.dataset.atmosphereSubscribe = "";
+          // Icon, then the words for each state (CSS shows one, by aria-pressed).
+          const labels = (off: string, on: string) => {
+            const offLabel = make("span", "", off);
+            offLabel.dataset.labelOff = "";
+            const onLabel = make("span", "", on);
+            onLabel.dataset.labelOn = "";
+            return [offLabel, onLabel];
+          };
+          subscribe.innerHTML = `<svg viewBox="0 0 28 28" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="${STANDARD_SITE}" /></svg>`;
+          subscribe.append(...labels(t("account.subscribe"), t("account.subscribed")));
+          toggles.append(subscribe);
+          addSubscribeButtons([subscribe], t, askToSubscribe);
+          const subject = slot.dataset.atmosphereAccountFollow;
+          const subjectHandle = slot.dataset.atmosphereAccountFollowHandle;
+          if (subject && subject !== me.did) {
+            const name = subjectHandle ? `@${subjectHandle}` : t("comment.someone");
+            const follow = make("button", "atmo-account__toggle");
+            follow.type = "button";
+            follow.hidden = true;
+            follow.dataset.atmosphereFollowButton = subject;
+            if (subjectHandle) follow.dataset.atmosphereFollowHandle = subjectHandle;
+            follow.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${BUTTERFLY}</svg>`;
+            follow.append(...labels(t("account.follow", { handle: name }), t("account.following", { handle: name })));
+            toggles.append(follow);
+          }
+          menu.append(who, toggles, signOut);
           const close = () => {
             menu.hidden = true;
             button.setAttribute("aria-expanded", "false");
@@ -753,6 +811,7 @@ const { base } = settings;
           if (signedIn) {
             await setUpFollow();
             await finishPendingFollow();
+            markFollowing();
             await loadSubscribed();
           }
           await finishPendingSubscribe(t, askToSubscribe);
@@ -961,6 +1020,78 @@ const { base } = settings;
 
   :global(:where(.atmo-account__who strong)) {
     color: var(--atmo-text, inherit);
+  }
+
+  /* Subscribe and Follow in the menu. Until done, an outlined button that
+     stands out; once done, a quiet line with a tick, so nothing invites
+     undoing it (pressing it again still does). */
+  :global(:where(.atmo-account__toggles)) {
+    display: grid;
+    gap: 6px;
+    padding: 10px 0;
+    border-block: 1px solid var(--atmo-border, #8886);
+  }
+
+  :global(:where(.atmo-account__toggles:not(:has(> .atmo-account__toggle:not([hidden], [data-self]))))) {
+    display: none;
+  }
+
+  :global(:where(.atmo-account__toggle)) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 12px;
+    border: 1px solid var(--atmo-accent, currentColor);
+    border-radius: 999px;
+    background: none;
+    color: var(--atmo-text, inherit);
+    font: inherit;
+    font-size: 0.9em;
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  :global(:where(.atmo-account__toggle:not([aria-pressed="true"]) svg)) {
+    fill: var(--atmo-accent, currentColor);
+  }
+
+  :global(:where(.atmo-account__toggle:hover, .atmo-account__toggle:focus-visible)) {
+    background: var(--atmo-field-bg, #8882);
+  }
+
+  :global(:where(.atmo-account__toggle[aria-pressed="true"])) {
+    padding-block: 2px;
+    border-color: transparent;
+    color: var(--atmo-muted, inherit);
+    font-weight: 400;
+  }
+
+  :global(:where(.atmo-account__toggle[aria-pressed="true"]:hover, .atmo-account__toggle[aria-pressed="true"]:focus-visible)) {
+    background: none;
+  }
+
+  :global(:where(.atmo-account__toggle[hidden], .atmo-account__toggle[data-self])) {
+    display: none;
+  }
+
+  :global(:where(.atmo-account__toggle svg)) {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+
+  :global(:where(.atmo-account__toggle[aria-pressed="true"] svg)) {
+    fill: currentColor;
+  }
+
+  :global(:where(.atmo-account__toggle [data-label-on], .atmo-account__toggle[aria-pressed="true"] [data-label-off])) {
+    display: none;
+  }
+
+  :global(:where(.atmo-account__toggle[aria-pressed="true"] [data-label-on])) {
+    display: inline;
   }
 
   :global(:where(.atmo-account__sign-out)) {
